@@ -1,0 +1,1305 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Q版籃球投籃小遊戲 × 即時計分板</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 20px;
+      font-family: "Noto Sans TC", sans-serif;
+      background: #fff9f0;
+      color: #262b3d;
+    }
+
+    .app-container {
+      max-width: 960px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .card {
+      background: #ffffff;
+      border-radius: 16px;
+      padding: 16px 20px;
+      box-shadow: 0 6px 20px rgba(38, 43, 61, 0.08);
+      border: 1px solid rgba(38, 43, 61, 0.06);
+    }
+
+    .top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .player-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+
+    input[type="text"],
+    select {
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 1px solid #d5dbe6;
+      font-size: 14px;
+      background: #fff;
+      color: #262b3d;
+    }
+
+    button {
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: none;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      background: #ff7675;
+      color: #fff;
+      transition: transform 0.1s ease, opacity 0.2s ease;
+    }
+
+    button:hover:not(:disabled) {
+      transform: translateY(-1px);
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    button.secondary {
+      background: #636e72;
+    }
+
+    button.primary {
+      background: #00b894;
+    }
+
+    .mode-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin-top: 10px;
+    }
+
+    .mode-card {
+      padding: 12px;
+      border-radius: 12px;
+      border: 2px solid #e6ebf2;
+      background: #fdfdfd;
+      text-align: left;
+      color: #262b3d;
+    }
+
+    .mode-card.active {
+      border-color: #ff7675;
+      background: #fff2f2;
+      color: #262b3d;
+    }
+
+    .mode-card small {
+      display: block;
+      margin-top: 4px;
+      color: #636e72;
+      font-weight: 400;
+    }
+
+    .status-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px dashed #e0e6ed;
+    }
+
+    .scoreboard {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 12px;
+      text-align: center;
+    }
+
+    .team-box {
+      padding: 12px;
+      border-radius: 12px;
+      background: #f8f9fb;
+    }
+
+    .score-num {
+      font-size: 28px;
+      font-weight: 800;
+      margin-top: 4px;
+    }
+
+    canvas {
+      width: 100%;
+      max-width: 560px;
+      height: auto;
+      display: block;
+      margin: 0 auto;
+      background: #fff4e0;
+      border-radius: 14px;
+      border: 2px solid #262b3d;
+    }
+
+    .power-bar-wrap {
+      width: 100%;
+      max-width: 560px;
+      height: 18px;
+      background: #eceff4;
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 12px auto;
+      border: 1px solid #cbd5e1;
+    }
+
+    #power-fill {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, #74b9ff 0%, #00b894 65%, #00b894 75%, #fdcb6e 88%, #d63031 100%);
+      transition: width 0.03s linear;
+    }
+
+    .shoot-area {
+      text-align: center;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .stat-item {
+      background: #f8f9fb;
+      padding: 10px;
+      border-radius: 10px;
+      text-align: center;
+    }
+
+    .stat-item strong {
+      display: block;
+      font-size: 20px;
+      margin-top: 4px;
+    }
+
+    .combo-card.combo-active {
+      animation: pop 0.25s ease;
+    }
+
+    @keyframes pop {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.03); }
+      100% { transform: scale(1); }
+    }
+
+    /* 留言區樣式與掩飾遮罩 */
+    .comment-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .comment-form {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .comment-form input {
+      flex: 1;
+      min-width: 220px;
+    }
+
+    #comment-list,
+    #event-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 260px;
+      overflow-y: auto;
+    }
+
+    #comment-list li,
+    #event-list li {
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: #f8f9fb;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .comment-meta {
+      font-weight: 700;
+      color: #262b3d;
+      margin-right: 4px;
+    }
+
+    .comment-time {
+      font-size: 12px;
+      color: #8395a7;
+      margin-left: 6px;
+    }
+
+    /* 預設掩飾狀態：模糊 + 禁止直接選取複製 */
+    .comment-text.masked {
+      filter: blur(5px);
+      user-select: none;
+      cursor: pointer;
+      transition: filter 0.2s ease;
+    }
+
+    /* 滑鼠移上或點擊揭曉（.revealed）時顯示 */
+    .comment-text.masked:hover,
+    .comment-text.masked.revealed {
+      filter: blur(0);
+      user-select: auto;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <!-- 玩家與模式設定 -->
+    <section class="card">
+      <div class="top-bar">
+        <h2>🏀 Q版籃球投籃小遊戲 × 即時計分板</h2>
+        <div class="player-controls">
+          <label>
+            暱稱：
+            <input id="nickname" type="text" maxlength="16" placeholder="例如：阿翰" />
+          </label>
+          <label>
+            陣營：
+            <select id="team-select">
+              <option value="home">主場 Q-TEAM</option>
+              <option value="guest">客場 HOOP-STAR</option>
+            </select>
+          </label>
+        </div>
+      </div>
+
+      <h3>🎮 選擇遊戲模式</h3>
+      <div class="mode-grid">
+        <button class="mode-card active" data-mode="time" type="button">
+          ⏱️ 30 SEC 限時挑戰
+          <small>30 秒內盡可能得分</small>
+        </button>
+        <button class="mode-card" data-mode="free" type="button">
+          🏀 FREE PLAY 自由練習
+          <small>不限時間練習投籃</small>
+        </button>
+        <button class="mode-card" data-mode="three" type="button">
+          🎯 3 POINT 三分球挑戰
+          <small>每球 3 分，失手 3 次結束</small>
+        </button>
+        <button class="mode-card" data-mode="endless" type="button">
+          🔥 ENDLESS 無盡模式
+          <small>失手 3 次才結束</small>
+        </button>
+      </div>
+
+      <div class="status-strip">
+        <span id="mode-name">目前模式：30 SEC</span>
+        <span id="game-timer">剩餘時間：30 秒</span>
+        <span id="miss-count">失手次數：0</span>
+        <button id="start-game-btn" class="primary" type="button">▶ 開始遊戲</button>
+      </div>
+    </section>
+
+    <!-- 計分板與投籃畫布 -->
+    <section class="card">
+      <div class="scoreboard">
+        <div class="team-box">
+          <div>主場 Q-TEAM</div>
+          <div id="home-score" class="score-num">0</div>
+        </div>
+        <div>
+          <div>LIVE</div>
+          <button id="reset-btn" class="secondary" type="button" style="margin-top: 6px;">重設比分</button>
+        </div>
+        <div class="team-box">
+          <div>客場 HOOP-STAR</div>
+          <div id="guest-score" class="score-num">0</div>
+        </div>
+      </div>
+
+      <div class="power-bar-wrap">
+        <div id="power-fill"></div>
+      </div>
+
+      <canvas id="court-canvas" width="560" height="310"></canvas>
+
+      <div class="shoot-area" style="margin-top: 12px;">
+        <p style="margin: 0 0 10px; font-size: 14px; color: #636e72;">
+          按住或點擊「蓄力投籃」（或按空白鍵 Space），力道條靠近綠區更容易命中！
+        </p>
+        <button id="shoot-btn" type="button" disabled>🏀 蓄力投籃</button>
+      </div>
+    </section>
+
+    <!-- 即時得分與事件 / 數據 -->
+    <section class="card combo-card">
+      <h3>🔥 COMBO 連續命中</h3>
+      <div id="combo-count" style="font-size: 24px; font-weight: 800;">0 COMBO</div>
+      <p id="combo-message" style="margin: 4px 0 14px;">開始你的連續得分吧！</p>
+
+      <h3>🏀 投籃評價</h3>
+      <p id="shot-result" style="font-size: 16px; font-weight: 700;">等待投籃...</p>
+
+      <h3>📊 我的投籃數據</h3>
+      <div class="stats-grid">
+        <div class="stat-item">總投籃數<strong id="total-shots">0</strong></div>
+        <div class="stat-item">命中數<strong id="made-shots">0</strong></div>
+        <div class="stat-item">失手數<strong id="missed-shots">0</strong></div>
+        <div class="stat-item">命中率<strong id="shooting-rate">0.0%</strong></div>
+        <div class="stat-item">最高連續命中<strong id="best-streak">0</strong></div>
+      </div>
+
+      <h3 style="margin-top: 16px;">📝 即時得分與事件</h3>
+      <ul id="event-list"></ul>
+    </section>
+
+    <!-- 球場留言區（顯示 + 掩飾） -->
+    <section class="card" id="comment-section">
+      <h3>💬 球場留言區</h3>
+      <div class="comment-toolbar">
+        <button id="clear-comment-btn" class="secondary" type="button">清空留言</button>
+        <button id="toggle-mask-all-btn" class="secondary" type="button">全部顯示</button>
+      </div>
+      <div class="comment-form">
+        <input
+          id="comment-input"
+          type="text"
+          maxlength="80"
+          placeholder="留句話幫主場或客場加油吧（最多 80 字）..."
+        />
+        <button id="send-comment-btn" type="button">送出留言</button>
+      </div>
+      <ul id="comment-list"></ul>
+    </section>
+  </div>
+
+  <!-- Firebase Realtime Database SDK：A、B 使用相同資料庫即時同步 -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+
+  <script>
+    // Firebase 專案資料庫網址
+    const firebaseConfig = {
+      databaseURL: "https://g6finalgame-default-rtdb.firebaseio.com/"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const database = firebase.database();
+
+    const canvas = document.getElementById("court-canvas");
+    const ctx = canvas.getContext("2d");
+
+    const powerFill = document.getElementById("power-fill");
+    const shootBtn = document.getElementById("shoot-btn");
+    const resetBtn = document.getElementById("reset-btn");
+
+    // ==============================
+    // 1. 遊戲模式系統
+    // ==============================
+
+    let currentMode = "time";
+    let gameStarted = false;
+
+    let remainingTime = 30;
+    let missCount = 0;
+    let gameTimer = null;
+
+    const modeName = document.getElementById("mode-name");
+    const gameTimerText = document.getElementById("game-timer");
+    const missCountText = document.getElementById("miss-count");
+    const startGameBtn = document.getElementById("start-game-btn");
+
+    const modes = {
+      time: { name: "30 SEC", time: 30, maxMiss: Infinity },
+      free: { name: "FREE PLAY", time: Infinity, maxMiss: Infinity },
+      three: { name: "3 POINT", time: Infinity, maxMiss: 3 },
+      endless: { name: "ENDLESS", time: Infinity, maxMiss: 3 }
+    };
+
+    document.querySelectorAll(".mode-card").forEach(card => {
+      card.addEventListener("click", () => {
+        if (gameStarted) return;
+
+        document.querySelectorAll(".mode-card")
+          .forEach(item => item.classList.remove("active"));
+
+        card.classList.add("active");
+        currentMode = card.dataset.mode;
+        remainingTime = modes[currentMode].time;
+        missCount = 0;
+
+        updateGameStatus();
+      });
+    });
+
+    function updateGameStatus() {
+      modeName.textContent = "目前模式：" + modes[currentMode].name;
+
+      if (currentMode === "time") {
+        gameTimerText.textContent = "剩餘時間：" + remainingTime + " 秒";
+      } else {
+        gameTimerText.textContent = "不限時間";
+      }
+
+      if (currentMode === "endless" || currentMode === "three") {
+        missCountText.textContent = `失手次數：${missCount} / 3`;
+      } else {
+        missCountText.textContent = `失手次數：${missCount}`;
+      }
+    }
+
+    // ==============================
+    // 2. 開始遊戲
+    // ==============================
+
+    startGameBtn.addEventListener("click", () => {
+      if (gameStarted) {
+        endGame("玩家手動結束遊戲");
+        return;
+      }
+      startGame();
+    });
+
+    function startGame() {
+      clearInterval(gameTimer);
+
+      gameStarted = true;
+      remainingTime = modes[currentMode].time;
+      missCount = 0;
+
+      resetGameData();
+
+      game.ball = null;
+      game.charging = false;
+      game.power = 0;
+      powerFill.style.width = "0%";
+      game.statusText = "遊戲開始！準備投籃！";
+
+      document.querySelectorAll(".mode-card")
+        .forEach(card => card.disabled = true);
+
+      shootBtn.disabled = false;
+      startGameBtn.textContent = "⏹ 結束遊戲";
+
+      updateGameStatus();
+      pushEvent(`${getNickname()} 開始 ${modes[currentMode].name} 模式`);
+      renderScoreAndLogs();
+
+      if (currentMode === "time") {
+        gameTimer = setInterval(() => {
+          remainingTime--;
+          updateGameStatus();
+
+          if (remainingTime <= 0) {
+            remainingTime = 0;
+            endGame("時間到！");
+          }
+        }, 1000);
+      }
+    }
+
+    // ==============================
+    // 3. 重設遊戲資料
+    // ==============================
+
+    function resetGameData() {
+      clearInterval(gameTimer);
+
+      totalShots = 0;
+      madeShots = 0;
+      missedShots = 0;
+
+      currentStreak = 0;
+      bestStreak = 0;
+
+      state.homeScore = 0;
+      state.guestScore = 0;
+      state.events = [];
+
+      comboCountElement.textContent = "0 COMBO";
+      comboMessageElement.textContent = "開始你的連續得分吧！";
+      shotResultElement.textContent = "等待投籃...";
+
+      updateStats();
+      updateGameStatus();
+      renderScoreAndLogs();
+    }
+
+    // ==============================
+    // 4. 投籃命中與失手
+    // ==============================
+
+    function onShotMiss() {
+      if (!gameStarted) return;
+
+      missCount++;
+      updateGameStatus();
+      pushEvent(`${getNickname()} 投籃失手（${missCount} 次）`);
+      renderScoreAndLogs();
+
+      if (
+        modes[currentMode].maxMiss !== Infinity &&
+        missCount >= modes[currentMode].maxMiss
+      ) {
+        endGame("失手 3 次，挑戰結束！");
+      }
+    }
+
+    function onShotMade() {
+      if (!gameStarted) return;
+      updateGameStatus();
+    }
+
+    // ==============================
+    // 5. 結束遊戲
+    // ==============================
+
+    function endGame(reason = "遊戲結束！") {
+      if (!gameStarted) return;
+
+      gameStarted = false;
+      clearInterval(gameTimer);
+
+      game.charging = false;
+      game.power = 0;
+      powerFill.style.width = "0%";
+      game.ball = null;
+
+      document.querySelectorAll(".mode-card")
+        .forEach(card => card.disabled = false);
+
+      shootBtn.disabled = true;
+      startGameBtn.textContent = "🔄 重新開始";
+      game.statusText = "遊戲結束！";
+
+      updateGameStatus();
+
+      const score =
+        getTeam() === "home"
+          ? state.homeScore
+          : state.guestScore;
+
+      const rate = totalShots === 0
+        ? 0
+        : (madeShots / totalShots * 100).toFixed(1);
+
+      const result =
+        `🏀 ${reason}\n\n` +
+        `玩家：${getNickname()}\n` +
+        `遊戲模式：${modes[currentMode].name}\n` +
+        `本隊得分：${score}\n\n` +
+        `總投籃數：${totalShots}\n` +
+        `命中數：${madeShots}\n` +
+        `失手數：${missedShots}\n` +
+        `命中率：${rate}%\n` +
+        `最高連續命中：${bestStreak}`;
+
+      pushEvent(`${getNickname()} 結束遊戲：${reason}`);
+      renderScoreAndLogs();
+
+      alert(result);
+    }
+
+    // ==============================
+    // 6. 個人數據統計
+    // ==============================
+
+    let totalShots = 0;
+    let madeShots = 0;
+    let missedShots = 0;
+
+    let currentStreak = 0;
+    let bestStreak = 0;
+
+    const comboCountElement = document.getElementById("combo-count");
+    const comboMessageElement = document.getElementById("combo-message");
+    const comboCard = document.querySelector(".combo-card");
+    const shotResultElement = document.getElementById("shot-result");
+
+    // ==============================
+    // 7. 遊戲基本資料
+    // ==============================
+
+    const state = {
+      homeScore: 0,
+      guestScore: 0,
+      events: []
+    };
+
+    const game = {
+      charging: false,
+      power: 0,
+      chargeDir: 1,
+      ball: null,
+      statusText: "請先開始遊戲！"
+    };
+
+    const hoop = {
+      x: 425,
+      y: 125,
+      rimWidth: 44
+    };
+
+    function getNickname() {
+      const val = document.getElementById("nickname").value.trim();
+      return val || "小籃球手";
+    }
+
+    function getTeam() {
+      return document.getElementById("team-select").value;
+    }
+
+    function getTeamLabel(team) {
+      return team === "home"
+        ? "主場 Q-TEAM"
+        : "客場 HOOP-STAR";
+    }
+
+    // ==============================
+    // 8. 事件紀錄與比分
+    // ==============================
+
+    function pushEvent(text) {
+      const time = new Date().toLocaleTimeString("zh-TW", {
+        hour12: false
+      });
+      state.events.unshift(`[${time}] ${text}`);
+      state.events = state.events.slice(0, 30);
+    }
+
+    function applyScore(team, points, playerName, note) {
+      if (team === "home") {
+        state.homeScore += points;
+      } else {
+        state.guestScore += points;
+      }
+
+      pushEvent(
+        `${playerName} 幫【${getTeamLabel(team)}】${note}（+${points}分）`
+      );
+      renderScoreAndLogs();
+    }
+
+    function resetScores() {
+      state.homeScore = 0;
+      state.guestScore = 0;
+      pushEvent(`${getNickname()} 重設了本場比分`);
+      renderScoreAndLogs();
+    }
+
+    function renderScoreAndLogs() {
+      document.getElementById("home-score").textContent = state.homeScore;
+      document.getElementById("guest-score").textContent = state.guestScore;
+
+      const list = document.getElementById("event-list");
+      list.innerHTML = "";
+
+      state.events.forEach(item => {
+        const li = document.createElement("li");
+        li.textContent = item;
+        list.appendChild(li);
+      });
+    }
+
+    // ==============================
+    // 9. 投籃評價系統
+    // ==============================
+
+    function getShotRating(power) {
+      if (power >= 65 && power <= 75) {
+        return { name: "PERFECT", chance: 1.0 };
+      }
+      if ((power >= 55 && power < 65) || (power > 75 && power <= 85)) {
+        return { name: "GOOD", chance: 0.7 };
+      }
+      if ((power >= 35 && power < 55) || (power > 85 && power <= 95)) {
+        return { name: "NORMAL", chance: 0.4 };
+      }
+      return { name: "MISS", chance: 0 };
+    }
+
+    function showShotResult(rating, isGoal) {
+      if (isGoal) {
+        shotResultElement.textContent = `🏀 ${rating}！投籃命中！`;
+      } else {
+        shotResultElement.textContent = `❌ ${rating}！投籃未命中！`;
+      }
+    }
+
+    // ==============================
+    // 10. COMBO 連續命中
+    // ==============================
+
+    function updateCombo(isGoal) {
+      if (isGoal) {
+        currentStreak++;
+        comboCountElement.textContent = currentStreak + " COMBO";
+
+        if (currentStreak === 3) {
+          comboMessageElement.textContent = "🔥 NICE SHOT！連續命中 3 球！";
+        } else if (currentStreak === 5) {
+          comboMessageElement.textContent = "🔥 ON FIRE！！連續命中 5 球！";
+        } else if (currentStreak === 10) {
+          comboMessageElement.textContent = "🏆 UNSTOPPABLE！！！連續命中 10 球！";
+        } else if (currentStreak > 10) {
+          comboMessageElement.textContent = `🔥 無人能擋！${currentStreak} 連擊！`;
+        } else {
+          comboMessageElement.textContent = "繼續保持！下一球再接再厲！";
+        }
+
+        if (comboCard) {
+          comboCard.classList.remove("combo-active");
+          void comboCard.offsetWidth;
+          comboCard.classList.add("combo-active");
+        }
+      } else {
+        currentStreak = 0;
+        comboCountElement.textContent = "0 COMBO";
+        comboMessageElement.textContent = "連續命中中斷，再接再厲！";
+      }
+
+      if (currentStreak > bestStreak) {
+        bestStreak = currentStreak;
+      }
+    }
+
+    // ==============================
+    // 11. 個人數據統計
+    // ==============================
+
+    function updateStats() {
+      const rate = totalShots === 0
+        ? 0
+        : (madeShots / totalShots) * 100;
+
+      document.getElementById("total-shots").textContent = totalShots;
+      document.getElementById("made-shots").textContent = madeShots;
+      document.getElementById("missed-shots").textContent = missedShots;
+      document.getElementById("shooting-rate").textContent = rate.toFixed(1) + "%";
+      document.getElementById("best-streak").textContent = bestStreak;
+    }
+
+    function recordShot(isGoal, rating) {
+      totalShots++;
+      if (isGoal) {
+        madeShots++;
+      } else {
+        missedShots++;
+      }
+      updateCombo(isGoal);
+      updateStats();
+      showShotResult(rating, isGoal);
+    }
+
+    // ==============================
+    // 12. 蓄力投籃系統
+    // ==============================
+
+    function startCharge() {
+      if (!gameStarted) return;
+      if (game.ball && game.ball.active) return;
+      if (game.charging) return;
+
+      game.charging = true;
+      game.power = 0;
+      game.chargeDir = 1;
+      game.statusText = "蓄力中...";
+    }
+
+    function releaseShot() {
+      if (!gameStarted) return;
+      if (!game.charging) return;
+
+      game.charging = false;
+
+      const team = getTeam();
+      const player = getNickname();
+      const powerRatio = game.power / 100;
+      const rating = getShotRating(game.power);
+      const willScore = Math.random() < rating.chance;
+
+      const vx = 5.2 + powerRatio * 4.2;
+      const vy = -(7.8 + powerRatio * 4.5);
+
+      const points =
+        currentMode === "three"
+          ? 3
+          : game.power >= 75 ? 3 : 2;
+
+      game.ball = {
+        x: 95,
+        y: 235,
+        vx,
+        vy,
+        active: true,
+        resolved: false,
+        scored: false,
+        willScore,
+        rating: rating.name,
+        team,
+        player,
+        points
+      };
+
+      game.statusText = `${player} 出手！`;
+      game.power = 0;
+      powerFill.style.width = "0%";
+    }
+
+    // ==============================
+    // 13. 投籃結果判定
+    // ==============================
+
+    function finishShot(ball, isGoal) {
+      if (ball.resolved) return;
+      ball.resolved = true;
+
+      recordShot(isGoal, ball.rating);
+
+      if (isGoal) {
+        ball.scored = true;
+        game.statusText = `刷！${ball.player} 投進了！`;
+
+        applyScore(
+          ball.team,
+          ball.points,
+          ball.player,
+          ball.points === 3
+            ? "投進三分球"
+            : "漂亮跳投命中"
+        );
+
+        onShotMade();
+      } else {
+        game.statusText = "框出！差一點就進了";
+        pushEvent(`${ball.player} 幫【${getTeamLabel(ball.team)}】出手未中`);
+        renderScoreAndLogs();
+        onShotMiss();
+      }
+    }
+
+    // ==============================
+    // 14. Q版球員
+    // ==============================
+
+    function drawMiniPlayer(x, y, team) {
+      const jerseyColor = team === "home" ? "#ff7675" : "#74b9ff";
+
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.fillStyle = jerseyColor;
+      ctx.strokeStyle = "#262b3d";
+      ctx.lineWidth = 2.5;
+
+      ctx.beginPath();
+      ctx.roundRect(-12, 8, 24, 22, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#ffeaa7";
+      ctx.beginPath();
+      ctx.arc(0, -4, 13, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#262b3d";
+      ctx.beginPath();
+      ctx.arc(-4, -6, 2, 0, Math.PI * 2);
+      ctx.arc(4, -6, 2, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(0, -2, 5, 0.15 * Math.PI, 0.85 * Math.PI);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    // ==============================
+    // 15. 籃球場與籃框
+    // ==============================
+
+    function drawCourtAndHoop() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      ctx.strokeStyle = "rgba(38, 43, 61, 0.25)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, 275);
+      ctx.lineTo(canvas.width, 275);
+      ctx.stroke();
+
+      ctx.fillStyle = "#ffffff";
+      ctx.strokeStyle = "#262b3d";
+      ctx.lineWidth = 3;
+      ctx.fillRect(hoop.x + 20, hoop.y - 52, 10, 62);
+      ctx.strokeRect(hoop.x + 20, hoop.y - 52, 10, 62);
+
+      ctx.strokeStyle = "#636e72";
+      ctx.lineWidth = 1.5;
+      for (let i = -16; i <= 16; i += 8) {
+        ctx.beginPath();
+        ctx.moveTo(hoop.x + i, hoop.y + 2);
+        ctx.lineTo(hoop.x + i * 0.65, hoop.y + 26);
+        ctx.stroke();
+      }
+
+      ctx.strokeStyle = "#e17055";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(hoop.x - hoop.rimWidth / 2, hoop.y);
+      ctx.lineTo(hoop.x + 20, hoop.y);
+      ctx.stroke();
+
+      drawMiniPlayer(75, 240, getTeam());
+
+      ctx.fillStyle = "#262b3d";
+      ctx.font = "bold 14px sans-serif";
+      ctx.fillText(game.statusText, 16, 26);
+    }
+
+    // ==============================
+    // 16. 籃球繪製
+    // ==============================
+
+    function drawBall(x, y) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.fillStyle = "#ff9f43";
+      ctx.strokeStyle = "#262b3d";
+      ctx.lineWidth = 2.5;
+
+      ctx.beginPath();
+      ctx.arc(0, 0, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(-11, 0);
+      ctx.lineTo(11, 0);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    // ==============================
+    // 17. 遊戲更新與動畫
+    // ==============================
+
+    function update() {
+      if (game.charging) {
+        game.power += game.chargeDir * 2.4;
+
+        if (game.power >= 100) {
+          game.power = 100;
+          game.chargeDir = -1;
+        } else if (game.power <= 0) {
+          game.power = 0;
+          game.chargeDir = 1;
+        }
+
+        powerFill.style.width = `${game.power}%`;
+      }
+
+      drawCourtAndHoop();
+
+      if (game.ball && game.ball.active) {
+        const b = game.ball;
+
+        b.x += b.vx;
+        b.y += b.vy;
+        b.vy += 0.34;
+
+        const backboard = {
+          x: hoop.x + 20,
+          y: hoop.y - 52,
+          width: 10,
+          height: 62
+        };
+
+        if (
+          b.x + 11 >= backboard.x &&
+          b.x - 11 <= backboard.x + backboard.width &&
+          b.y + 11 >= backboard.y &&
+          b.y - 11 <= backboard.y + backboard.height &&
+          b.vx > 0
+        ) {
+          b.x = backboard.x - 11;
+          b.vx = -Math.abs(b.vx) * 0.65;
+          b.vy *= 0.8;
+          game.statusText = "碰到籃板！反彈！";
+        }
+
+        if (
+          !b.resolved &&
+          Math.abs(b.x - (hoop.x - 8)) < 18 &&
+          Math.abs(b.y - hoop.y) < 16
+        ) {
+          if (b.willScore) {
+            b.x = hoop.x - 8;
+            b.vx = 0.4;
+            b.vy = 2.5;
+            finishShot(b, true);
+          } else {
+            b.vx = -Math.abs(b.vx) * 0.55;
+            b.vy = -2.2;
+            finishShot(b, false);
+          }
+        }
+
+        drawBall(b.x, b.y);
+
+        if (
+          b.y > canvas.height + 20 ||
+          b.x > canvas.width + 20 ||
+          b.x < -20
+        ) {
+          if (!b.resolved) {
+            finishShot(b, false);
+          }
+          b.active = false;
+          game.statusText = "準備下一次出手！";
+        }
+      }
+
+      requestAnimationFrame(update);
+    }
+
+    // ==============================
+    // 18. 操作控制
+    // ==============================
+
+    shootBtn.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      startCharge();
+    });
+
+    window.addEventListener("pointerup", releaseShot);
+    window.addEventListener("pointercancel", releaseShot);
+
+    window.addEventListener("keydown", (e) => {
+      const tag = document.activeElement.tagName;
+      if (
+        e.code === "Space" &&
+        tag !== "INPUT" &&
+        tag !== "SELECT" &&
+        tag !== "TEXTAREA"
+      ) {
+        e.preventDefault();
+        if (!e.repeat) {
+          startCharge();
+        }
+      }
+    });
+
+    window.addEventListener("keyup", (e) => {
+      if (e.code === "Space") {
+        e.preventDefault();
+        releaseShot();
+      }
+    });
+
+    resetBtn.addEventListener("click", resetScores);
+
+    // ==============================
+    // 18-B. Firebase 即時同步留言區（A、B 共用）
+    // ==============================
+
+    const commentInput = document.getElementById("comment-input");
+    const sendCommentBtn = document.getElementById("send-comment-btn");
+    const clearCommentBtn = document.getElementById("clear-comment-btn");
+    const toggleMaskAllBtn = document.getElementById("toggle-mask-all-btn");
+    const commentList = document.getElementById("comment-list");
+
+    // 所有使用者都讀寫同一個 comments 節點
+    const commentsRef = database.ref("comments");
+    let syncedComments = [];
+    let maskAllComments = true;
+    let commentBusy = false;
+
+    // Firebase 連線狀態提示
+    const connectionStatus = document.createElement("p");
+    connectionStatus.id = "firebase-status";
+    connectionStatus.style.cssText = "font-size:12px;color:#636e72;margin:0 0 10px;";
+    connectionStatus.textContent = "留言資料庫連線中…";
+    document.getElementById("comment-section").insertBefore(
+      connectionStatus,
+      document.querySelector(".comment-toolbar")
+    );
+
+    // A 或 B 新增留言後，另一端會由 on(value) 即時收到更新
+    commentsRef.on(
+      "value",
+      (snapshot) => {
+        const data = snapshot.val() || {};
+        syncedComments = Object.entries(data).map(([id, item]) => ({
+          id,
+          nickname: item.nickname || "小籃球手",
+          team: item.team === "guest" ? "guest" : "home",
+          text: item.text || "",
+          time: item.time || "",
+          createdAt: Number(item.createdAt) || 0
+        }));
+
+        syncedComments.sort((a, b) => a.createdAt - b.createdAt);
+        connectionStatus.textContent = "🟢 留言已即時同步";
+        connectionStatus.style.color = "#00a884";
+        renderCourtComments();
+      },
+      (error) => {
+        console.error("Firebase 讀取留言失敗：", error);
+        connectionStatus.textContent = "🔴 讀取失敗：" + error.message;
+        connectionStatus.style.color = "#d63031";
+      }
+    );
+
+    function renderCourtComments() {
+      if (!commentList) return;
+
+      commentList.innerHTML = "";
+      if (toggleMaskAllBtn) {
+        toggleMaskAllBtn.textContent = maskAllComments ? "全部顯示" : "全部掩飾";
+      }
+
+      if (syncedComments.length === 0) {
+        const emptyLi = document.createElement("li");
+        emptyLi.textContent = "目前還沒有留言，快來幫主場或客場加油吧！";
+        commentList.appendChild(emptyLi);
+        return;
+      }
+
+      // 最新留言顯示在最上方
+      [...syncedComments].reverse().forEach((item) => {
+        const li = document.createElement("li");
+
+        const meta = document.createElement("span");
+        meta.className = "comment-meta";
+        meta.textContent = `[${getTeamLabel(item.team)}] ${item.nickname}：`;
+
+        const textSpan = document.createElement("span");
+        textSpan.className = "comment-text";
+        textSpan.textContent = item.text;
+        textSpan.title = "滑鼠移上或點擊可切換顯示/掩飾";
+
+        if (maskAllComments) textSpan.classList.add("masked");
+
+        textSpan.addEventListener("click", () => {
+          textSpan.classList.toggle("revealed");
+        });
+
+        const timeSpan = document.createElement("span");
+        timeSpan.className = "comment-time";
+        timeSpan.textContent = item.time ? `(${item.time})` : "";
+
+        li.appendChild(meta);
+        li.appendChild(textSpan);
+        li.appendChild(timeSpan);
+        commentList.appendChild(li);
+      });
+    }
+
+    async function handleSendComment() {
+      if (!commentInput || commentBusy) return;
+
+      const text = commentInput.value.trim();
+      if (!text) {
+        alert("請先輸入留言！");
+        return;
+      }
+
+      commentBusy = true;
+      sendCommentBtn.disabled = true;
+
+      const comment = {
+        nickname: getNickname().slice(0, 16),
+        team: getTeam(),
+        text: text.slice(0, 80),
+        time: new Date().toLocaleString("zh-TW", { hour12: false }),
+        createdAt: firebase.database.ServerValue.TIMESTAMP
+      };
+
+      try {
+        await commentsRef.push(comment);
+        commentInput.value = "";
+        connectionStatus.textContent = "🟢 留言送出成功，A、B 將同步顯示";
+      } catch (error) {
+        console.error("Firebase 寫入留言失敗：", error);
+        alert("留言送出失敗，請確認 Firebase Database Rules 是否允許讀寫。\n" + error.message);
+      } finally {
+        commentBusy = false;
+        sendCommentBtn.disabled = false;
+      }
+    }
+
+    sendCommentBtn?.addEventListener("click", handleSendComment);
+
+    commentInput?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        handleSendComment();
+      }
+    });
+
+    // 清空的是 Firebase 共用留言，A、B 兩端都會一起清空
+    clearCommentBtn?.addEventListener("click", async () => {
+      if (!confirm("確定要清空所有人的留言嗎？A、B 兩端都會同步清空。")) return;
+
+      clearCommentBtn.disabled = true;
+      try {
+        await commentsRef.remove();
+      } catch (error) {
+        console.error("Firebase 清空留言失敗：", error);
+        alert("清空失敗，請檢查 Firebase Database Rules。\n" + error.message);
+      } finally {
+        clearCommentBtn.disabled = false;
+      }
+    });
+
+    toggleMaskAllBtn?.addEventListener("click", () => {
+      maskAllComments = !maskAllComments;
+      renderCourtComments();
+    });
+
+    // ==============================
+    // 19. 初始化
+    // ==============================
+
+    updateStats();
+    renderScoreAndLogs();
+    updateGameStatus();
+    // 留言由 Firebase on("value") 初次載入，不需讀取 localStorage。
+
+    shootBtn.disabled = true;
+
+    update();
+  </script>
+</body>
+</html>
